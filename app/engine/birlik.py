@@ -54,10 +54,14 @@ def duzelt(lat, osm):
                 o = yeni + o[len(eski):]
         l = _sade(lat)
         m = _IYYE.match(l)
-        if m and m.group(1) in KOKLER and SEDDE not in o:
+        # Tur ÇY2 (28 Kasım 2026, çıktı denetimi): tek harfli kök yalnız -iyet/-iyyet ile (niyet نیّت); Türkçe "niye" (n + iye) نیه
+        # kalır (Hayrat نیه). Şedde kökün nisbe yâsına konur, ekteki y'ye değil: seviyeye سویّه‌یه (سویه‌یّه değildi).
+        if m and m.group(1) in KOKLER and SEDDE not in o and (len(m.group(1)) >= 2 or m.group(2) != "iye" or m.group(3)[:1] == "t"):
             yerler = [x.start() for x in _NISBE_YA.finditer(o)]
-            if yerler:
-                o = o[:yerler[-1] + 1] + SEDDE + o[yerler[-1] + 1:]
+            ek_ya = len(re.findall(r"y[ae]", m.group(3)))   # ekteki ye/ya یه (yi/yı یی ه almaz)
+            if len(yerler) > ek_ya:
+                k = yerler[-1 - ek_ya]
+                o = o[:k + 1] + SEDDE + o[k + 1:]
         if l.startswith("numara") and o.startswith(_NUMARO):                   # numara نومرو -> نومره
             o = _NUMARO[:-1] + "ه" + ("‌" if len(o) > 5 else "") + o[5:]
     return o

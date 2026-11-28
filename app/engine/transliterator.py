@@ -172,6 +172,21 @@ def _nisbe_koku_mu(r):
     return bool(re.fullmatch(r".{3,}[aâ]n", r)) and ar(r[:-2])
 
 
+def _fazla_harf(a: str, b: str) -> str:
+    """b, a'ya tek harf eklenmiş hâliyse eklenen harf (şeddesiz)."""
+    a, b = a.replace("\u0651", ""), b.replace("\u0651", "")
+    for i in range(len(b)):
+        if b[:i] + b[i + 1:] == a:
+            return b[i]
+    return ""
+
+
+def _altdizi(a: str, b: str) -> bool:
+    """a, b'nin harf sırası korunmuş alt dizisi mi."""
+    it = iter(b)
+    return all(c in it for c in a)
+
+
 def _yz_adi(word: str, bas: bool = False):
     """Tur KE3: büyük harfli kelime yapay zekânın özel ad kaydındaysa onun yazılışı (Halime حلیمه، Übeyde عبیده); kesmeli ek
     Osmanlıca ek olarak (Halime'nin حلیمه‌نڭ). Sözlükteki eşsesli kelimeden (hâlime حالمه) önce gelir."""
@@ -187,6 +202,11 @@ def _yz_adi(word: str, bas: bool = False):
         return None      # Tur AD: cümle başında kesmesiz büyük harf ad olmayabilir (Emir verdi = emir امر): sözlük yazar; kesmeli (Naim'in) addır
     if not a or len(parca) > 2 or (len(parca) == 2 and not _ek_mi(turkish_lower(parca[1]))):
         return None
+    _h = dictionary.lookup_exact(b)
+    if _h and str(_h[1]) in ("ar", "fa", "sozlukler") and " " not in _h[0] and _altdizi(a.replace("\u0651", ""), _h[0].replace("\u0651", "")) \
+            and len(_h[0].replace("\u0651", "")) == len(a.replace("\u0651", "")) + 1 and _fazla_harf(a, _h[0]) == "\u06cc" \
+            and _os.environ.get("OSM_TUR_KA", "1") != "0":
+        a = _h[0]      # Tur KA (28 Kasım 2026): yapay zekânın ad yazılışı sözlüktekinin harf düşmüş hâliyse (Şeriati شرعتی / شریعتی) sözlük
     if len(parca) == 1:
         return a
     e = turkish_lower(parca[1])
@@ -1012,6 +1032,8 @@ def _emir_in(wl: str, buyuk: bool = False):
     if not m or dictionary.lookup_with_suffix(wl)[0]:
         return None
     r = m.group(1)
+    if len(r) == 3 and wl in kok.ZKOK and _os.environ.get("OSM_TUR_KN", "1") != "0":
+        return None                    # Tur KN: kısa kök + -In aynı zamanda isim kökü (yayın یاین، koyun): isim okunur
     v = kok.KOK.get(r, {}).get("V") or (kok._turev(r) or {}).get("V")
     if v:
         return v[0] + "\u06ad"
@@ -1254,7 +1276,11 @@ def _cift_harf(o: str) -> int:
 def _hayrat_ek_kurali(w: str, o: str) -> str:
     """En uzun Latin son ek, sonra en uzun çevirici sonu; ara boşluk (ZWNJ) eşleşmede sayılmaz."""
     for L in range(min(8, len(w) - 2), 1, -1):
-        for t1, t2 in _EK_KURALLARI.get(w[-L:], ()):
+        s = w[-L:]
+        if s[:2] in ("in", "ın", "un", "ün") and len(w) - L >= 2 and _os.environ.get("OSM_TUR_KN", "1") != "0" \
+                and (dictionary.lookup_exact(w[:-L + 2]) or ("",))[0].rstrip("\u0651").endswith("\u0646"):
+            continue                       # Tur KN: -In kökün parçası (beyin+le بیینله، metin+le): ilgi/iyelik eki kuralı uygulanmaz
+        for t1, t2 in _EK_KURALLARI.get(s, ()):
             for k in range(len(t1), len(t1) + 4):
                 if k <= len(o) and o[-k:].replace("\u200c", "") == t1:
                     return o[:-k] + t2
@@ -2025,6 +2051,8 @@ _KISALTMA = [
     (re.compile(r"(?<=\()\s*ra\s*(?=\))", re.I), "رضی الله عنه"),                          # (ra)
     (re.compile(r"(?<=\()\s*a\.\s?s\.?\s*(?=\))", re.I), "علیه السلام"),
     (re.compile(r"(?<![\w.])r\.\s?a\.?(?![\w])", re.I), "رضی الله عنه"),
+    # Tur KS (28 Kasım 2026, çıktı denetimi): parantezsiz büyük harfli SAV (başlık: "MUHAMMED SAV") da açık yazılır (صاو değil)
+    (re.compile(r"(?<![\w.])SA[VS](?![\w])"), "علیه الصلاة والسلام"),
     # Tur X (2 Kasım 2026, Zahir onayı): kaynak kısaltmaları Osmanlı/Arap kaynak yazımıyla (harf harf بقز، ود، وب değil)
     (re.compile(r"(?<![\w.])(?:bkz\.?|bk\.)(?!\w)", re.I), "باقكز"),                       # bakınız
     (re.compile(r"(?<![\w.])(?:vb\.?|vs\.)(?!\w)", re.I), "الخ"),                           # ve benzeri, vesaire
@@ -2126,6 +2154,38 @@ def _tur_z(metin: str) -> str:
     return _Z_SIRA_RE.sub(sira, metin) if _os.environ.get("OSM_TUR_Z_SIRA", "1") != "0" else metin
 
 
+# Tur KS (28 Kasım 2026, çıktı denetimi): büyük harfli kısaltma (ABD, MEP, LGS, MDF, BBC) harf harf okunurdu (ABD عبد "kul").
+# 2-4 büyük harf, en çok bir ünlü, küçük harflisi sözlükte ve Türkçe kök listesinde yok: harf adlarıyla noktalı yazılır (آ.ب.د);
+# kesmeden sonraki ek ayrı (ABD'de آ.ب.د.ده). Sözlükteki büyük harfli kelimeler (ZEYD, ALLAH, NEDEN) dokunulmaz. OSM_TUR_KS=0 kapatır.
+_KS_HARF = {"A": "آ", "B": "ب", "C": "ج", "Ç": "چ", "D": "د", "E": "ا", "F": "ف", "G": "ك", "Ğ": "غ", "H": "ه", "I": "ی", "İ": "ی",
+            "J": "ژ", "K": "ك", "L": "ل", "M": "م", "N": "ن", "O": "او", "Ö": "او", "P": "پ", "R": "ر", "S": "س", "Ş": "ش", "T": "ت",
+            "U": "او", "Ü": "او", "V": "و", "Y": "ی", "Z": "ز", "W": "و", "X": "قس", "Q": "ق"}
+_KS_EK = {"nin": "نڭ", "nın": "نڭ", "nun": "نڭ", "nün": "نڭ", "in": "نڭ", "ın": "نڭ", "un": "نڭ", "ün": "نڭ",
+          "ye": "یه", "ya": "یه", "e": "یه", "a": "یه", "de": "ده", "da": "ده", "te": "ده", "ta": "ده",
+          "den": "دن", "dan": "دن", "ten": "دن", "tan": "دن", "yi": "یی", "yı": "یی", "i": "یی", "ı": "یی",
+          "le": "له", "la": "له", "yle": "یله", "yla": "یله", "li": "لی", "lı": "لی", "ler": "لر", "lar": "لر"}
+_BUYUK_KISALTMA_RE = re.compile(r"(?<![\w.'’])([A-ZÇĞİÖŞÜ]{2,4})(?:['’]([a-zçğıöşü]{1,4}))?(?![\w.])")
+
+
+def _buyuk_kisaltma(m):
+    k, ek = m.group(1), m.group(2)
+    if _os.environ.get("OSM_TUR_KS", "1") == "0" or sum(c in "AEIİOÖUÜ" for c in k) > 1:
+        return m.group(0)
+    kl = turkish_lower(k)
+    if ek and ek not in _KS_EK:
+        return m.group(0)
+    h = dictionary.lookup_exact(kl)
+    if h:
+        # Arapça üç harfli kelimeyle çakışan kısaltma (ABD عبد): büyük harfli başlık içinde değilse kısaltmadır
+        baslik = re.search(r"[A-ZÇĞİÖŞÜ]{2,}\W*$", m.string[:m.start()]) or re.match(r"\W*[A-ZÇĞİÖŞÜ]{2,}", m.string[m.end():])
+        if baslik or len(k) != 3 or str(h[1]) not in ("ar", "sozlukler"):
+            return m.group(0)
+    elif kl in kok.ZKOK:
+        return m.group(0)
+    yazi = ".".join(_KS_HARF.get(c, c) for c in k)
+    return yazi + ("." + _KS_EK[ek] if ek else "")
+
+
 def _kisaltmalar(metin: str) -> str:
     metin = _tur_z(metin)
     metin = _sayilari_ayir(metin)
@@ -2136,12 +2196,16 @@ def _kisaltmalar(metin: str) -> str:
     metin = re.sub(r"\bAlim(?!ler|lerin|lik)(?=[a-zçğıöşü'’”)]|\b)", "Aliym", metin)  # büyük harfli Alim: Allah'ın ismi علیم
     for rx, ar in _KISALTMA:
         metin = rx.sub(ar, metin)
+    metin = _BUYUK_KISALTMA_RE.sub(_buyuk_kisaltma, metin)
     # Arapça açılımdan sonra gelen ek: (s.a.v)'in -> (صلّی الله علیه وسلّم)ڭ
     return _PARANTEZ_EK_RE.sub(lambda m: m.group(1) + _PARANTEZ_EKI[m.group(2)], metin)
 
 
 # İmlâ turu 12: dua ibareleri açık yazılır (sellellahu aleyhi ve sellem, vellahu âlem, Yarabbi)
 _DUA_IBARE = [
+    # Tur KS (28 Kasım 2026): selâmün aleyküm Arapça açık yazılır (سلامڭ علیكم değil)
+    (re.compile(r"(?<![^\W\d_])sel[aâ]m[uü]n\s+aleyk[uü]m(?![^\W\d_])", re.I), "سلامٌ علیكم"),
+    (re.compile(r"(?<![^\W\d_])aleyk[uü]m\s+(?:es\s*|ü?s\s*)?sel[aâ]m(?![^\W\d_])", re.I), "علیكم السلام"),
     (re.compile(r"(?<![^\W\d_])s[ae]ll[ae]ll[aâ]hu\s+aleyhi\s+(?:ve\s*)?sellem(?:['’]([a-zçğıöşü]{1,4}))?(?![^\W\d_])", re.I),
      "صلّی الله علیه وسلّم"),
     (re.compile(r"(?<![^\W\d_])vell[aâ]hu\s+(?:[aâ]lem|a['’]lem)(?![^\W\d_])", re.I), "والله اعلم"),

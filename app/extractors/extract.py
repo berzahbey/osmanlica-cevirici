@@ -9,13 +9,46 @@ import ebooklib
 from bs4 import BeautifulSoup
 
 
+def _satirlari_birlestir(satirlar):
+    """Bir PDF bloğunun satırlarını tek paragrafa birleştirir: satır sonu tiresi (keli-/me) küçük harfle devam ediyorsa silinir."""
+    par = ""
+    for s in satirlar:
+        if not par:
+            par = s
+        elif par.endswith("-") and s[:1].islower():
+            par = par[:-1] + s
+        else:
+            par += " " + s
+    return par
+
+
 def extract_from_pdf(path: str) -> str:
+    """Tur PDF (28 Kasım 2026, çıktı denetimi): PDF satırları paragraf olarak birleştirilir. Eskiden her görsel satır ayrı satır
+    sayılıyordu; Osmanlıca çıktıda cümleler satır ortasında bölünüyor, tek kelimelik yetim satırlar oluşuyordu. PyMuPDF blokları
+    paragraftır; yalnız rakamdan oluşan blok (sayfa numarası) atlanır; sayfa sonunda yarım kalan paragraf (noktalamasız, ardından
+    küçük harf) sonraki sayfadakiyle birleşir. OSM_PDF_PARAGRAF=0 eski davranış."""
     doc = fitz.open(path)
-    text = []
+    if os.environ.get("OSM_PDF_PARAGRAF", "1") == "0":
+        text = [page.get_text() for page in doc]
+        doc.close()
+        return "\n".join(text)
+    paragraflar = []
     for page in doc:
-        text.append(page.get_text())
+        for b in page.get_text("blocks"):
+            if len(b) > 6 and b[6] != 0:
+                continue                       # resim bloğu
+            satirlar = [s.strip() for s in b[4].split("\n") if s.strip()]
+            if not satirlar:
+                continue
+            par = _satirlari_birlestir(satirlar)
+            if par.isdigit() and len(par) <= 4:
+                continue                       # sayfa numarası
+            if paragraflar and paragraflar[-1][-1:] not in ".!?:;…\"”»)" and par[:1].islower():
+                paragraflar[-1] = _satirlari_birlestir([paragraflar[-1], par])
+            else:
+                paragraflar.append(par)
     doc.close()
-    return "\n".join(text)
+    return "\n".join(paragraflar)
 
 
 def extract_from_txt(path: str) -> str:

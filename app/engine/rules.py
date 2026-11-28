@@ -342,6 +342,11 @@ def transliterate_word(word: str, treat_last_as_final: bool = True, devam: str =
                 if out and out[-1] == "":
                     out[-1] = HE
                 letter = "\u200c" + "آ"
+            elif prev_is_vowel and ch in ("a", "e") and word[i - 1] in "ıiouöü" and _os.environ.get("OSM_TUR_UA", "1") != "0":
+                # Tur UA (28 Kasım 2026, çıktı denetimi): ünlüden sonraki a/e (Batı kelimesi) he ile yazılıyordu: puan پوه‌ن،
+                # kuantum قوه‌نتوم، fuar فوه‌ر، manuel مانوه‌ل. a elif (پوان، قوانتوم، فوار)، e hemze (مانوئل، آقتوئل; düello
+                # sözlükte دوئللو).
+                letter = ELIF if ch == "a" else "ئ"
             elif prev_is_vowel:
                 # hiatus: iki unlu yan yana - "final" kuraliyla yaz (her zaman gorunur olsun)
                 letter = _vowel_letter(ch, "final")
@@ -869,11 +874,26 @@ def transliterate_word_with_suffix(word: str) -> str:
     if _fs:
         return _fs
 
+    if _os.environ.get("OSM_TUR_KN", "1") != "0" and len(word) >= 5 and word[-2:] in ("ın", "in", "un", "ün") \
+            and word[-3] not in "aeıioöuü" and len(word) - 2 <= 3 and word in _zemberek_kokleri():
+        # Tur KN (28 Kasım 2026, çıktı denetimi): kelimenin kendisi kökse ve -In'i ayırınca 3 harflik kısa kök kalıyorsa kökün kendisi
+        # yazılır: yayın یاین (yay+ın یایڭ değil), koyun قویون. Uzun kökler (adrenal+in) eskisi gibi.
+        return transliterate_word(word)
     _f = _fiil_ayir(word)
     if _os.environ.get("OSM_TUR_EK1", "1") != "0" and _f and len(_f[0]) >= 5 and _f[0].endswith("ama") \
             and _f[0][-4] not in "aeıioöuü" and _f[1].startswith("د"):
         # Tur EK1: yeterlilik olumsuzu -(y)AmA + d'li ek (Hayrat 91/101: çıkaramadıkları چیقارامدقلری، yapamadı یاپامدی)
         return transliterate_word(_tarihi_kok(_f[0][:-2]), treat_last_as_final=False, devam="ma") + "م" + _f[1]
+    _om = re.match(r"^(.+[aeıioöuü])m[ıiuü](yor.*)$", word)
+    if _om and _os.environ.get("OSM_TUR_MY", "1") != "0" and len(_om.group(1)) >= 2:
+        # Tur MY (28 Kasım 2026, çıktı denetimi): ünlüyle biten fiil + olumsuz -mIyor (oku-mu-yor): okum-uyor sanılıyordu
+        # (اوقومویور). Hayrat gibi -مییور: okumuyor اوقومییور، yürümüyorum یورومییورم (duymuyor دویمییور، aramıyor آرامییور).
+        from . import kok as _kok
+        _r = _om.group(1)
+        if "V" in _kok.KOK.get(_r, {}) and "V" not in _kok.KOK.get(_r + "m", {}):
+            _fy = _fiil_ayir("bilmi" + _om.group(2))
+            if _fy and _fy[0] == "bilm":
+                return transliterate_word(_tarihi_kok(_r), treat_last_as_final=False, devam="m") + "می" + _fy[1]
     _sy = _sesli_kok_yor(word)
     if _sy:
         return _sy

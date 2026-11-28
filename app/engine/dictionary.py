@@ -382,6 +382,43 @@ def _zkok():
     return _ZKOK
 
 
+def _ek_sirasi_gecerli(sufs) -> bool:
+    from .rules import ek_sirasi_gecerli
+    return ek_sirasi_gecerli(sufs)
+
+
+def _ek_zinciri_mi(s: str, derin: int = 3) -> bool:
+    """s boş ya da en çok `derin` ekten oluşuyor mu (LOOKUP_SUFFIXES)."""
+    if not s:
+        return True
+    if derin == 0:
+        return False
+    return any(s.endswith(e) and _ek_zinciri_mi(s[: -len(e)], derin - 1) for e in LOOKUP_SUFFIXES)
+
+
+def _zemberek_uzun_kok(w: str, sufs) -> bool:
+    """Tur ZK (28 Kasım 2026, çıktı denetimi): sözlükte bulunan kısa kök + dil bilgisine aykırı ek dizisi (yönelme + ilgi: pu+a+nın)
+    yerine kelimenin başı sözlükte olmayan daha uzun bir Türkçe köke (Zemberek) ve kalanı eklere ayrılabiliyorsa sözlük yolu kullanılmaz
+    (kural motoru o kökü yazar); ek dizisi geçerliyse (bil+im+in) dokunulmaz:
+    puanın = puan+ın (sözlükteki "pu" + a + nın değil: پوه‌نڭ)، düzenini = düzen+i+ni (düz + e + nin + i değil).
+    Uzun kök sözlükte de varsa bu kurala gerek yok (sözlük yolu zaten onu bulur). OSM_TUR_ZK=0 kapatır."""
+    if _os.environ.get("OSM_TUR_ZK", "1") == "0":
+        return False
+    z = _zkok()
+    if sufs and sufs[-1] in ("sel", "sal"):
+        return False                       # -sel/-sal türetmesi sözlük kökünün harfleriyle (cinsel جنسل، tarihsel)
+    from . import kok as _kok
+    kisa = len(w) - len("".join(sufs))
+    for n in range(len(w), kisa + 1, -1):
+        r = w[:n]
+        if "V" in _kok.KOK.get(r, {}) or w[n:n + 2] in ("ik", "ık", "uk", "ük", "iş", "ış", "uş", "üş") \
+                or (r[-2:] in ("ik", "ık", "uk", "ük", "iş", "ış", "uş", "üş") and r[:-2] in z):
+            continue                       # fiil kökü (yönel-ik): sözlük yolu eskisi gibi (yönelik یوڭلیك)
+        if len(r) >= 4 and r in z and not _get(r) and _ek_zinciri_mi(w[n:]):
+            return True
+    return False
+
+
 def _iyelik_kisa(kok, h, ekler):
     """Yanlış kök turu (13 Ekim): sözlükteki iyelik biçimi (oğlu اوغلی، kolu قولی، boynu بوینی) + n'li/m'li ek. Kısa kök sözlükte yoksa
     (kol, oğl, boyn) ama Zemberek'e göre gerçek kökse (kol; ünlü düşmesiyle oğul, boyun; yumuşamayla kitab -> kitap) ve iyelik biçiminin
@@ -485,6 +522,10 @@ def lookup_with_suffix(word: str):
     hit, sufs = _lookup_with_suffix_ic(word)
     if hit and sufs and _turkce_uzun_kok(turkish_lower(word).strip(), hit, sufs):
         return None, []                    # Tur KE3: halı+nın (حالنڭ değil), kural motoru + kök sözlüğü
+    _w = turkish_lower(word).strip()
+    if hit and sufs and "\u06ad" not in hit[0] and not _ek_sirasi_gecerli(sufs) and _zemberek_uzun_kok(_w, sufs):
+        # (kökünde ڭ olan Türkçe söz: son+uncu صوڭونجی، ön+cü اوڭجی; kural motoru ڭ'yi bilmez, sözlük yolu kalır)
+        return None, []                    # Tur ZK: puan+ın (pu+a+nın پوه‌نڭ değil), düzen+i+ni (düz+e+nin+i değil)
     if hit and len(sufs) > 1 and any(e in _ILE and n not in _KOPULA and n[:1] != "y" for e, n in zip(sufs, sufs[1:])):
         return None, []
     if hit and len(sufs) > 1 and any(n in _T_EKLER_SES and e[-1:] in "aeıioöuü" for e, n in zip(sufs, sufs[1:])):
