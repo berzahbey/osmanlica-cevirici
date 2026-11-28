@@ -232,6 +232,13 @@ def metin(latin, osm_metin):
     kef/gef kuralı uygulanır. Eşlenmeyen kelimede yalnız Hayrat tablosu."""
     if not osm_metin or not (ACIK or _birlik.ACIK):
         return osm_metin
+    # Tur GF2 (28 Kasım): uzun metin satır satır eşlenir. Stüdyo kitabı ~12.000 harflik partiler hâlinde (satırlar arasında ¶)
+    # gönderir; bütün partiyi tek seferde eşlemek kayıyordu (bant dışına çıkan kelimeler eşlenmeyip ك kalıyordu: aynı kitapta
+    # eğer اكر/اگر, değil دكل/دگل karışık). Satır sayısı tutuyorsa her satır kendi başına eşlenir.
+    if latin and "\n" in osm_metin:
+        ls, os_ = latin.split("\n"), osm_metin.split("\n")
+        if len(ls) == len(os_):
+            return "\n".join(metin(a, b) if b.strip() else b for a, b in zip(ls, os_))
     L = _LAT_TOK.findall(latin or "")
     O = list(_OSM_TOK.finditer(osm_metin))
     esler = _esle(L, [m.group(0) for m in O])
