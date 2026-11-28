@@ -111,7 +111,11 @@ def kelime(lat, osm):
     """Tek kelime: önce Hayrat yazımı, sonra kural; ikisi de yoksa olduğu gibi."""
     if not any(c in osm for c in (KEF, GEF, "ک")):
         return osm
-    d = TABLO.get(anahtar(osm))
+    # Tur GF3 (28 Kasım): tablo (Latin, anahtar) ile yazılı; önceden yalnız anahtarla aranıyordu ve hiç bulunmuyordu (Hayrat'ın
+    # kuraldan ayrıldığı 134 kelime kurala göre yazılıyordu: döver دوگر، dergâh دركاه، değillerse دكللرسه …). Latin kelime
+    # eşlenemediyse genel satır ("*", anahtar): Hayrat'ta bütün Latin karşılıkları aynı diziyle yazılan kelime.
+    k = anahtar(osm)
+    d = TABLO.get((_kucuk(lat), k)) if lat else TABLO.get(("*", k))
     if d is not None:
         r = desen_uygula(osm, d)
         if r is not None:
@@ -156,7 +160,11 @@ def _iskelet_o(osm):
 def _uyar(lat, osm):
     o = _iskelet_o(osm)
     a, b = _iskelet_l(lat)
-    return bool(o) and (o == a or o == b)
+    if bool(o) and (o == a or o == b):
+        return True
+    # Tur GF3: eski yazımda Latin'de olmayan ğ'si kalan kelime (döver دوگر < döğer, dövmek دوگمك): Latin'de k/g/ğ yoksa
+    # Osmanlıcadaki kef sayılmadan da eşlenir (Hayrat tablosu böylece bu kelimelere de uygulanır)
+    return "K" not in a and "K" in o and len(a) >= 2 and _sikistir(o.replace("K", ""), _SINIFLAR) == a
 
 
 _BITISIK_RE = re.compile(r"^(ki|beri|m[iıuü](s[iıuü]n|y[iıuü]m|d[iıuü]r|y[iıuü]z|s[iıuü]n[iıuü]z|d[iıuü]|ydi|ymiş)?)$")
