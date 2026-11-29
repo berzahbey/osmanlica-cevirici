@@ -264,6 +264,11 @@ def draft_transliterate_sentence(sentence: str) -> str:
                     base, tails = joined, parts[k:]
                     break
                 birlesik = dictionary.lookup_exact(joined.replace("'", ""))
+                if birlesik and k == 2 and _KB_ACIK and turkish_lower(parts[0])[-1:] in "aeıioöuüâîû" \
+                        and turkish_lower(parts[1])[:1] in "nsy" and _ek_mi(turkish_lower(parts[1])) and _kb_baska_kelime(parts[0], birlesik):
+                    # Tur KB (29 Kasım 2026): ünlüyle biten sözlük kelimesi + kesme + kaynaştırmalı ek (Batı'nın, Batı'ya): kesme ek
+                    # ayıracıdır. Kesmesiz birleşik hâl başka kelime olabilir: batının باطنڭ ("bâtının"), Batı'nın باتینڭ olmalı.
+                    birlesik = None
                 if birlesik and not (k == 2 and re.search(r"([^aeıioöuüâîû])\1$", turkish_lower(parts[0]))
                                      and _ek_mi(turkish_lower(parts[1])) and dictionary.lookup_exact(parts[0])):
                     # Şeddeli kök + ek: Hakk'a -> Hakk + a (حقّه); sözlükteki "hakka" (حقا, "gerçekten") başka kelime
@@ -1936,6 +1941,19 @@ _YABANCI_KELIME = {"the", "of", "and", "to", "was", "were", "with", "by", "for",
 _YABANCI_IZ_RE = re.compile(r"[qwx]|th|ph|sh|gh|ck|ou|oe|ae|ea|ee|oo|eau|tion$|^ch|[^aeıioöuü\s]y[^aeıioöuü]")
 _LATIN_KELIME_RE = re.compile(r"[A-Za-zÀ-ÖØ-öø-ÿĞğİıŞş]+(?:['’][A-Za-zÀ-ÖØ-öø-ÿ]+)*")
 _TURKCE_HARF_RE = re.compile(r"[çğıöşüÇĞİÖŞÜâîûÂÎÛ]")
+_KB_ACIK = os.environ.get("OSM_TUR_KB", "1") != "0"
+
+
+def _kb_baska_kelime(kok_latin, birlesik):
+    """Tur KB: kesmesiz birleşik hâlin yazımı kökün yazımıyla başlamıyorsa başka kelimedir (batının باطنڭ / Batı باتی,
+    kadının قادینڭ / Kadı قاضی). Başlıyorsa aynı kelimenin ekli hâlidir (Adamları'ndan آدملرندن, Kitabı'nın كتابنڭ)."""
+    k = dictionary.lookup_exact(kok_latin)
+    if not k or not birlesik:
+        return False
+    kok = k[0].strip()
+    govde = kok[:-1] if kok[-1:] in ("ی", "ه") and len(kok) > 2 else kok
+    sade = lambda y: re.sub("[\u064b-\u0652\u0670\u200c]", "", y)   # şedde/hareke/ZWNJ karşılaştırmaya girmez (Gazzâlî غزّالی)
+    return not sade(birlesik[0]).startswith(sade(govde))
 _TR_OZ_HARF_RE = re.compile(r"[ğışĞİŞ]")   # yalnız Türkçede olan harfler (ç/ö/ü Fransızca ve Almancada da var)
 
 

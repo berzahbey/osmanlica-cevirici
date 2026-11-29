@@ -161,6 +161,27 @@ def yz5_red(r):
     return None
 
 
+# Tur TC (29 Kasım 2026): aynı kök için kayıtların çoğu Türkçe diyorsa (Zemberek'te Türkçe kök, sözlükte yok) Arapça/Farsça kayıtlar köke
+# yazım vermez. Yapay zekâ bazı kelimelerde Türkçe kökü Arapça sanıp eş anlamlı ya da benzer Arapça kelime yazıyordu: ilgi 45 Türkçe /
+# 20 Arapça kayıt (علاقه، علقه، علق: çıktıda "ilgi" علاقه)، hız حز، sap صپ، daya دایه، abart عبارت، hoşgörü خوشگوار، zil ظل.
+_YZ_TC = os.environ.get("OSM_TUR_TC", "1") != "0"
+TR_COGUNLUK = set()
+
+
+def _tr_cogunluk():
+    tr, af = {}, {}
+    for r in KAYIT.values():
+        if r.get("durum") != "onayli":
+            continue
+        k = turkish_lower(r.get("kok") or "")
+        if r.get("koken") == "tr":
+            tr[k] = tr.get(k, 0) + 1
+        elif r.get("koken") in ("ar", "fa") and r.get("yazilis"):
+            af[k] = af.get(k, 0) + 1
+    z = dictionary._zkok()
+    return {k for k, n in af.items() if len(k) >= 3 and tr.get(k, 0) > n and k in z}
+
+
 def _ar_fa_uygula(r):
     """Güvenilir modelin onaylı Arapça/Farsça kaydı: kök, aslî yazılışıyla sözlüğe eklenir (sözlükte varsa dokunulmaz;
     ekleri çevirici yazar: kahramanları -> قهرمانلری)."""
@@ -181,6 +202,9 @@ def _ar_fa_uygula(r):
             dictionary.DICTIONARY[w] = (osm, r["koken"])
         osm = re.sub("\u0651?\u0647$", "", osm)
     if dictionary._get(kok):
+        return
+    if _YZ_TC and kok in TR_COGUNLUK:
+        SAYAC_YZ5["tr_cogunluk"] = SAYAC_YZ5.get("tr_cogunluk", 0) + 1
         return
     dictionary.DICTIONARY[kok] = (osm, r["koken"])
     duz = dictionary._flat(kok)
@@ -285,6 +309,9 @@ def yukle():
     for k, r in list(KAYIT.items()):
         if guvenilir(r.get("model")) and r.get("koken") in ("ar", "fa"):
             KAYIT[k] = denetle(r)        # Tur YZ4: eski kayıtlar da Osmanlıca harfle yeniden denetlenir (تاريخ -> تاریخ)
+    TR_COGUNLUK.clear()
+    if _YZ_TC:
+        TR_COGUNLUK.update(_tr_cogunluk())
     for r in KAYIT.values():
         _uygula(r)
     _onbellek_sil()

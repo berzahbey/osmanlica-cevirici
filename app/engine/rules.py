@@ -950,6 +950,16 @@ def transliterate_word_with_suffix(word: str) -> str:
         if _sk and " " not in _sk[0] and _sk[0][-1:] in "\u0627\u0649":
             return _sk[0] + _IYELIK_HAL[_ms.group(2)]    # Tur G: elifle biten sözlük kelimesi (sema+sını سماسنی)
         return _govde_yaz(_ms.group(1), True, _ms.group(2)) + _IYELIK_HAL[_ms.group(2)]
+    _cl = re.match(r"^(.{2,}[ae])(l[ae]r)([ıi](?:n(?:d[ae]n?|[ae]|[ıi]n)?|yl[ae])?|d[ae]n?|[ıi]n|[ae]|l[ae]|d[ıi]r|ki)$", word)
+    if _os.environ.get("OSM_TUR_KB", "1") != "0" and _cl and _cl.group(1) in _zemberek_kokleri() and _cl.group(1)[-2:] not in ("ma", "me"):
+        # Tur KB (29 Kasım 2026): a/e ile biten kök + çoğul + ek (ülke+ler+in اولكه‌لرڭ، ülke+ler+inde، bölge+ler+in): gövde
+        # "ülkeler" tek parça yazılınca kök sonundaki ه düşüyordu (اولكلرڭ); "ülkeler" tek başına zaten اولكه‌لر. Kök ayrı yazılır,
+        # ek zinciri aynı ekli bir örnek kelimeden alınır (ev+ler+inde اولرنده -> لرنده).
+        ornek, ornek_kok = ("ev", "او") if _cl.group(2) == "ler" else ("kitap", "كتاب")
+        ek = transliterate_word_with_suffix(ornek + _cl.group(2) + _cl.group(3))
+        kok_yazi = transliterate_word_with_suffix(_cl.group(1))
+        if ek.startswith(ornek_kok) and "\u0647" not in kok_yazi[:-1]:   # içinde ه olan yabancı kök (sosyete سوسیهته) eskisi gibi
+            return kok_yazi + ek[len(ornek_kok):]
     best_suf = None
     for suf in SUFFIXES:
         if word.endswith(suf) and len(word) - len(suf) >= 2:

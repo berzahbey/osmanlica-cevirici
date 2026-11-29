@@ -101,9 +101,34 @@ def _hala(metin: str) -> str:
     return _HALA_RE.sub(degis, metin)
 
 
+# Tur KB (29 Kasım 2026): kesmesiz "Batının" iki kelime olabilir: Batı'nın (yön, باتینڭ) ve bâtının (باطنڭ). Cümlede doğu geçiyorsa
+# ya da büyük harfle yazılıp cümlede zâhir geçmiyorsa yöndür: "Doğunun ve Batının şehirleri", "Batının tecessüsü".
+# "batın" tek başına (eksiz, şapkasız) bâtın'dır (sözlük: باطن); "Batının da zahirin…" bâtın kalır.
+_BATININ_RE = re.compile(r"(?<![\w'’\-])([Bb])atının(?![\w'’\-])")
+_DOGU_RE = re.compile(r"(?<![\w])[Dd]o[ğg]u(?:nun|ya|da|dan|lu|lular|nun)?(?![\w])|\b[Gg]arb|\bAvrupa")
+_ZAHIR_RE = re.compile(r"(?i)z[aâ]hir")
+
+
+def _batinin(metin: str) -> str:
+    def degis(m):
+        bas = max(metin.rfind(".", 0, m.start()), metin.rfind("\n", 0, m.start())) + 1
+        son = len(metin)
+        for c in ".\n":
+            i = metin.find(c, m.end())
+            if i != -1:
+                son = min(son, i)
+        cumle = metin[bas:son]
+        if _DOGU_RE.search(cumle) or (m.group(1) == "B" and not _ZAHIR_RE.search(cumle)):
+            return m.group(1) + "atı'nın"
+        return m.group(0)
+    return _BATININ_RE.sub(degis, metin)
+
+
 def duzelt_metin(metin: str) -> str:
     if not isinstance(metin, str):
         return metin
+    if "atının" in metin:
+        metin = _batinin(metin)
     if "ala" in metin and ("hala" in metin or "Hala" in metin):
         metin = _hala(metin)
     if "l" in metin and "-ya" in metin:
