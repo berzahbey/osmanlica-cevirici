@@ -1936,6 +1936,7 @@ _YABANCI_KELIME = {"the", "of", "and", "to", "was", "were", "with", "by", "for",
 _YABANCI_IZ_RE = re.compile(r"[qwx]|th|ph|sh|gh|ck|ou|oe|ae|ea|ee|oo|eau|tion$|^ch|[^aeıioöuü\s]y[^aeıioöuü]")
 _LATIN_KELIME_RE = re.compile(r"[A-Za-zÀ-ÖØ-öø-ÿĞğİıŞş]+(?:['’][A-Za-zÀ-ÖØ-öø-ÿ]+)*")
 _TURKCE_HARF_RE = re.compile(r"[çğıöşüÇĞİÖŞÜâîûÂÎÛ]")
+_TR_OZ_HARF_RE = re.compile(r"[ğışĞİŞ]")   # yalnız Türkçede olan harfler (ç/ö/ü Fransızca ve Almancada da var)
 
 
 _ARAPCA_IZ_RE = re.compile(r"th|sh|ph|ea|ae")   # Arapça kelimenin Latin yazımında da olan diziler: feth, mesh, cephe, tearuz, Bahaeddin
@@ -3250,8 +3251,12 @@ def transliterate_text(turkish_text, *args, **kwargs):
     out = _transliterate_text_km_onceki(turkish_text, *args, **kwargs)
     if _YABANCI_ACIK and isinstance(out, str) and _yabanci.latin_kalan_var(out):
         # yine de Latin harfle kalan (yabancı diye saklanan) kelime: kaba okunuşla tek tek çevrilir
-        out = _yabanci._LATIN_KALAN.sub(lambda m: _transliterate_text_km_onceki(_yabanci.kural_okunus(m.group(0))).strip()
-                                        if re.search("[A-Za-z]", m.group(0)) else m.group(0), out)
+        def _kalan(m):
+            w = m.group(0)
+            if _TR_OZ_HARF_RE.search(w):   # Tur LK: Türkçe harfli kelime (yaklaştığında) Türkçedir: okunuşa çevrilmeden
+                return _transliterate_text_km_onceki(w).strip()
+            return _transliterate_text_km_onceki(_yabanci.kural_okunus(w)).strip() if re.search("[A-Za-z]", w) else w
+        out = _yabanci._LATIN_KALAN.sub(_kalan, out)
         if _yabanci.latin_kalan_var(out):   # hâlâ kalan (tireli, bozuk OCR): harf harf kural motoruyla
             out = _yabanci._LATIN_KALAN.sub(lambda m: draft_transliterate_sentence(
                 _yabanci.kural_okunus(m.group(0)).replace("-", " ").translate(str.maketrans("xwqXWQ", "ksvKSV"))).strip(), out)

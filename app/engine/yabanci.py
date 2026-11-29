@@ -209,7 +209,10 @@ def yeniden_yaz(metin: str) -> str:
     return "".join(out)
 
 
-_LATIN_KALAN = re.compile(r"[A-Za-zÀ-ÿœŒæÆ][A-Za-zÀ-ÿœŒæÆ\-]*")
+# Tur LK (29 Kasım 2026): kelime Türkçe harfleriyle birlikte alınır. Önceden ş/ğ/ı kelimeyi bölüyordu: yabancı diye saklanan
+# dizideki Türkçe kelime (Keating yaklaştığında, Dominique) ya da okunuşu ş/ı ile yazılmış kelime (Constitutional) parça parça
+# çevrilip arada Latin ş/ı kalıyordu (یاقلهşتığıنده، قونستیتوşıنل).
+_LATIN_KALAN = re.compile(r"[A-Za-zÀ-ÿœŒæÆĞİŞğış][A-Za-zÀ-ÿœŒæÆĞİŞğışÂÎÛâîû\-]*")
 
 
 def latin_kalan_var(o: str) -> bool:

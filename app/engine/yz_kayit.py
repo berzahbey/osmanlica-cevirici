@@ -232,7 +232,8 @@ def _uygula(r):
     _kok_ekle(r)
     w = r.get("kelime") or ""
     if k in ("ar", "fa") and guvenilir(r.get("model")) and w[:1].isupper() and r.get("yazilis") \
-            and turkish_lower(r.get("kok") or "") == turkish_lower(w):
+            and turkish_lower(r.get("kok") or "") == turkish_lower(w) \
+            and (turkish_lower(w), _rnorm(r["yazilis"])) not in RED:     # Tur HL: kırmızı listedeki kayıt ad olarak da uygulanmaz (Hala هاله)
         ADLAR[turkish_lower(w)] = r["yazilis"].translate(_OSM_HARF).strip()
     elif k not in ("tr", "ar", "fa", "") and guvenilir(r.get("model")) and w[:1].isupper() and r.get("yazilis") \
             and turkish_lower(r.get("kok") or w) == turkish_lower(w):

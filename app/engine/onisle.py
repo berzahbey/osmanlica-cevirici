@@ -77,9 +77,35 @@ _MALAYANI_RE = re.compile(r"\b([Mm])[âa]l[âa]-ya[ʻ‘'’]n[îi]")
 _KESME_NORM = str.maketrans({"\u2018": "'", "\u2019": "'", "\u02bb": "'"})
 
 
+# Tur HL (29 Kasım 2026): "hala" üç kelime: hâlâ حالا (bugünkü yazıda şapkasız), hala "babanın kız kardeşi" خاله (Hayrat: hala
+# خاله، halasının خاله‌سنڭ، halam خاله‌م) ve halâ خلا. Ek almış biçim (halalarınız, halanın, halasından) akrabadır: sözlükte kök
+# خاله. Eksiz "hala" bugünkü metinde çoğunlukla hâlâ'dır: hâlâ yazılır; yalnız önündeki kelime büyük harfli bir ad (Adeline Hala,
+# Ayşe hala) ya da ardından "ve teyze/oğlu/kızı" geliyorsa akrabadır.
+_HALA_RE = re.compile(r"(?<![\w'’\-])([Hh])ala(?![\w'’\-])")
+_HALA_AKRABA_SONRA = re.compile(r"\s+(?:ve\s+teyze|oğlu|kızı|hanım)", re.I)
+_ONCEKI_KELIME = re.compile(r"([^\W\d_]+)(['’][^\W\d_]+)?\s+$")
+
+
+def _hala(metin: str) -> str:
+    def degis(m):
+        if _HALA_AKRABA_SONRA.match(metin, m.end()):
+            return m.group(0)
+        once = _ONCEKI_KELIME.search(metin, max(0, m.start() - 60), m.start())
+        if once and once.end() == m.start() and once.group(1)[:1].isupper():
+            onu = metin[:once.start()].rstrip()
+            cumle_basi = not onu or onu[-1] in ".!?:;\"“”'’—–-\n("
+            from .alphabet import turkish_lower
+            if not (cumle_basi and dictionary.lookup_exact(turkish_lower(once.group(1)))):
+                return m.group(0)        # Adeline Hala, Fatma hala: ad + hala (akraba)
+        return m.group(1) + "âlâ"
+    return _HALA_RE.sub(degis, metin)
+
+
 def duzelt_metin(metin: str) -> str:
     if not isinstance(metin, str):
         return metin
+    if "ala" in metin and ("hala" in metin or "Hala" in metin):
+        metin = _hala(metin)
     if "l" in metin and "-ya" in metin:
         metin = _MALAYANI_RE.sub(lambda m: m.group(1) + "âlâya'nî", metin)   # Tur AB2: mâlâ-ya'nî مالایعنی (Hayrat)
     if "seb" in metin.lower():
