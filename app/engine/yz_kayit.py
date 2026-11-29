@@ -262,7 +262,7 @@ def _uygula(r):
     elif k not in ("tr", "ar", "fa", "") and guvenilir(r.get("model")) and w[:1].isupper() and r.get("yazilis") \
             and turkish_lower(r.get("kok") or w) == turkish_lower(w):
         y = r["yazilis"].translate(_OSM_HARF).strip()
-        if harf_uyumu(r.get("okunus") or w, y):
+        if harf_uyumu(r.get("okunus") or w, y) and (turkish_lower(w), _rnorm(y)) not in RED:   # Tur KK3: kırmızı liste
             ADLAR[turkish_lower(w)] = y      # Tur KE4: Batı özel adı (Schopenhauer شوپنهاور), okunuşla harf uyumu denetlenir
     if k in ("ar", "fa") and guvenilir(r.get("model")):
         _ar_fa_uygula(r)
@@ -279,6 +279,8 @@ def _uygula(r):
     from difflib import SequenceMatcher
     if SequenceMatcher(None, w.lower(), ok.lower()).ratio() < 0.3:
         return                                   # okunuş kelimeye hiç benzemiyor: çeviri ya da yanlış
+    if (w.lower(), _rnorm(ok)) in RED or (turkish_lower(w), _rnorm(ok)) in RED:
+        return                                   # Tur KK3: kırmızı listedeki okunuş (cclvii -> ikiyüzelliyedi, contre -> kontrol)
     yabanci._TABLO.setdefault(w.lower(), ok)
 
 
