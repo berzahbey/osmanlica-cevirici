@@ -3291,3 +3291,30 @@ def transliterate_text(turkish_text, *args, **kwargs):
     if isinstance(turkish_text, str) and isinstance(out, str):
         out = _gef.metin(turkish_text, out)
     return out
+
+
+# ---- Tur AK (30 Kasım 2026): Latin harfli Arapça kalıplar tek parça, Arapça aslıyla (lâ ilâhe illallah لا اله الّا اللّه) ----
+from . import kalip as _kalip   # noqa: E402
+_transliterate_text_kalipsiz = transliterate_text
+_KALIP_YER = "\ue031"
+
+
+def transliterate_text(turkish_text, *args, **kwargs):
+    if not isinstance(turkish_text, str) or not turkish_text:
+        return _transliterate_text_kalipsiz(turkish_text, *args, **kwargs)
+    alanlar = _kalip.bul(turkish_text, lambda e: _ek_mi(turkish_lower(e)), _ifade_ek)
+    if not alanlar or len(alanlar) > 2000:
+        return _transliterate_text_kalipsiz(turkish_text, *args, **kwargs)
+    parca, son, yazimlar = [], 0, []
+    for bas, bit, yazim in alanlar:
+        parca.append(turkish_text[son:bas])
+        parca.append(_KALIP_YER + chr(0xe300 + len(yazimlar)))
+        yazimlar.append(yazim)
+        son = bit
+    parca.append(turkish_text[son:])
+    out = _transliterate_text_kalipsiz("".join(parca), *args, **kwargs)
+    for i, yazim in enumerate(yazimlar):
+        yer = _KALIP_YER + chr(0xe300 + i)
+        out = re.sub("(?<=[؀-ۿ])" + yer, " " + yazim, out)   # bitişik OCR (AbidinAleyhisselam): ayrı kelime
+        out = out.replace(yer, yazim)
+    return out
