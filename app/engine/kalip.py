@@ -12,6 +12,7 @@ from pathlib import Path
 DOSYA = os.environ.get("ARAPCA_KALIPLAR") or str(Path(__file__).parent.parent / "data" / "arapca_kaliplar.tsv")
 _HARF = "a-zçğıöşüâîûāīū"
 _KESME = "'’‘ʼʻ"
+_SAPKASIZ = str.maketrans("âîûāīū", "aiuaiu")
 
 
 def _yukle():
@@ -68,6 +69,8 @@ def bul(metin, ek_mi, ek_yaz):
             continue   # başka kelimenin ortası; büyük harfle başlıyorsa bitişik OCR'dır (PeygamberAleyhisselam)
         ek = m.group("ek")
         if ek:
+            # Tur AK5: şapkalı ek de ek sayılır ("celle celâlühûnûn" → جلّ جلاله‌نڭ; eskiden kalıp atlanıp kelime kelime çevriliyordu)
+            ek = ek.translate(_SAPKASIZ)
             if not ek_gecerli(ek, ek_mi):
                 if m.group("kesme") or m.group("tirnak"):
                     sonuc.append((bas, son, yazim))   # kesmeden sonrası ek değil: kalıp yine çevrilir

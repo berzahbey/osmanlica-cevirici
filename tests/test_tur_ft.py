@@ -7,7 +7,7 @@ from engine.transliterator import transliterate_text as tt
 ister = {"silahlandılar": "سلاحلاندیلر", "sanayileşmiş": "صنایعلشمش", "Yahudileşmiş": "یهودیلشمش", "yağmaladılar": "یغمالادیلر",
          "vedalaştık": "وداعلاشدق", "umumileşmesi": "عمومیلشمسی", "tamamlandı": "تماملاندی",
          # Türkçe kelimeler değişmez
-         "kanıtladı": "قانیتلادی", "isteklendirmek": "ایسته", "daralan": "طارالان", "dinlemek": "دیڭله", "ısmarladı": "ایصمارلادی",
+         "kanıtladı": "قانیتلادی", "isteklendirmek": "ایستك", "daralan": "طارالان", "dinlemek": "دیڭله", "ısmarladı": "ایصمارلادی",
          "yakalandı": "یاقه‌لاندی", "karşılaştı": "قارشیلاشدی"}
 for s, o in ister.items():
     c = tt(s)

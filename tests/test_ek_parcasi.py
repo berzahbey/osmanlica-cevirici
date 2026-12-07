@@ -12,7 +12,7 @@ DURUMLAR = [
     ("in", "این"),
     ("inin", ("basi", "این")),          # -in emir eki ayri turda (Hayrat ڭ): burada yalniz kok
     ("ün", "اون"),
-    ("ünlü", ("basi", "اون")),
+    ("ünlü", ("basi", "اوڭ")),   # Tur KD5: ün اوڭ (Hayrat ünlü اوڭلی)
     ("ünü", ("basi", "اون")),
     ("tan", ("degil", "دن")),            # Tan yeri: dogru yazim (طاڭ) ayri turda sozluge
     ("“Hak”tan geldi.", "\"حقّ\"دن كلدی."),

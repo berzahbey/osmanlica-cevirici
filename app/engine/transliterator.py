@@ -1399,7 +1399,8 @@ def _matbaa_ekleri(latin: str, osm: str) -> str:
         osm = osm.replace("تچی", "تجی").replace("سچی", "سجی")
     # ünlüyle biten fiil kökünün ünlüsü yazılır: iste-mez ایسته‌مز، bekle-yen بكله‌ین، söyle-diğim سویله‌دیگم
     for lat, kok in (("iste", "ایست"), ("bekle", "بكل"), ("söyle", "سویل")):
-        if l.startswith(lat) and l[len(lat):len(lat) + 1] != "r" and osm.startswith(kok) and not osm.startswith(kok + "ه"):
+        if l.startswith(lat) and l[len(lat):len(lat) + 1] != "r" and osm.startswith(kok) and not osm.startswith(kok + "ه") \
+                and not (lat == "iste" and re.match(r"iste[kğ]", l)):   # Tur KD5: istek ایستك، isteği ایستگی (isim; Hayrat)
             osm = kok + "ه" + osm[len(kok):]
     # yeterlik -ebil/-abil ve -eme/-ama (ünsüzden sonra): گله‌بیلیر، بیله‌مز، یتیشه‌مزسڭ (Risale)
     _abil_h = dictionary.lookup_with_suffix(l)[0] if re.search(r"[^aeıioöuüâîû][ea]bil", l) else None
